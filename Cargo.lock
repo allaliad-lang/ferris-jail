@@ -55,12 +55,22 @@ name = "ferris-jail"
 version = "0.1.0"
 dependencies = [
  "bitflags",
+ "ferris-jail-macros",
  "landlock",
  "libc",
  "seccompiler",
  "serde",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "ferris-jail-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]

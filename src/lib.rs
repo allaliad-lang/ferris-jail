@@ -25,6 +25,9 @@ mod errors;
 mod helper;
 mod policy;
 
+#[cfg(feature = "macro")]
+pub use ferris_jail_macros::main;
+
 #[cfg(target_os = "linux")]
 mod linux;
 
