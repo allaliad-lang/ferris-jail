@@ -9,6 +9,10 @@ A small process sandbox for Linux and macOS.
 > [!NOTE]
 > `ferris-jail` was inspired by [`birdcage`](`https://github.com/phylum-dev/birdcage`)
 
+> [!WARNING]
+> `ferris-jail` is not audited, and is still in development. Use it carefully.
+
+
 ## Usage
 
 With the optional `macro` feature:
