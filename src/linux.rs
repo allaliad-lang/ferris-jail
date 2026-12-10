@@ -17,11 +17,14 @@ pub(crate) fn apply_and_exec(policy: &Policy) -> JailResult<()> {
 
     match policy.backend {
         Backend::Trusted => {}
+        
         Backend::Landlock => landlock::apply(policy)?,
+
         Backend::Namespace => {
             namespace::apply(policy)
                 .map_err(|error| JailError::Setup(format!("namespace backend failed: {error}")))?;
         }
+
         Backend::Auto => {
             // A user namespace may be unavailable (Ubuntu 24.04 AppArmor
             // restriction, older kernels). `namespace::apply` reports

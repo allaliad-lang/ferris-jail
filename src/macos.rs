@@ -21,6 +21,7 @@ pub(crate) fn apply_and_exec(policy: &Policy) -> JailResult<()> {
     }
 
     let profile = build_profile(policy)?;
+
     apply_profile(&profile)?;
 
     if let Some(cwd) = &policy.cwd {
@@ -83,6 +84,7 @@ fn build_profile(policy: &Policy) -> JailResult<CString> {
 fn escape_path(path: &std::path::Path) -> JailResult<String> {
     let canonical =
         std::fs::canonicalize(path).map_err(|_| JailError::InvalidPath(path.to_path_buf()))?;
+        
     let mut text = canonical
         .into_os_string()
         .into_string()
@@ -98,6 +100,7 @@ fn escape_path(path: &std::path::Path) -> JailResult<String> {
 
 fn apply_profile(profile: &CStr) -> JailResult<()> {
     let mut error = std::ptr::null_mut();
+
     let result = unsafe { sandbox_init(profile.as_ptr(), 0, &mut error) };
 
     if result == 0 {

@@ -3,129 +3,15 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-/// Filesystem rights granted to a sandboxed path.
-///
-/// Landlock and Seatbelt are allow-list models: rights not listed here are
-/// denied. `write` implies `read` because most tools cannot write a file they
-/// cannot read back.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Access {
-    pub read: bool,
-    pub write: bool,
-    pub execute: bool,
-}
+mod access;
+mod rule;
+mod backend;
+pub mod limits;
+mod network;
 
-impl Access {
-    pub const NONE: Self = Self {
-        read: false,
-        write: false,
-        execute: false,
-    };
-    pub const READ: Self = Self {
-        read: true,
-        write: false,
-        execute: false,
-    };
-    pub const WRITE: Self = Self {
-        read: true,
-        write: true,
-        execute: false,
-    };
-    pub const EXECUTE: Self = Self {
-        read: true,
-        write: false,
-        execute: true,
-    };
-    pub const READ_WRITE: Self = Self::WRITE;
-    pub const READ_EXECUTE: Self = Self::EXECUTE;
-    pub const ALL: Self = Self {
-        read: true,
-        write: true,
-        execute: true,
-    };
-
-    pub fn is_empty(self) -> bool {
-        !self.read && !self.write && !self.execute
-    }
-
-    pub fn union(self, other: Self) -> Self {
-        Self {
-            read: self.read || other.read,
-            write: self.write || other.write,
-            execute: self.execute || other.execute,
-        }
-    }
-}
-
-/// A single path rule.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Rule {
-    pub path: PathBuf,
-    pub access: Access,
-}
-
-impl Rule {
-    pub fn new(path: impl Into<PathBuf>, access: Access) -> Self {
-        Self {
-            path: path.into(),
-            access,
-        }
-    }
-}
-
-/// Which OS mechanism should confine the child.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Backend {
-    /// Pick the best available backend. Never silently runs unsandboxed.
-    Auto,
-    /// Linux: Landlock + seccomp.
-    Landlock,
-    /// Linux: user + mount namespaces, plus seccomp.
-    Namespace,
-    /// macOS: Seatbelt (`sandbox_init`).
-    Seatbelt,
-    /// Explicitly disable OS confinement. Only for tests and local debugging.
-    Trusted,
-}
-
-/// Network policy for the sandboxed process.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Network {
-    /// Deny all socket creation for internet families.
-    Deny,
-    /// Leave networking untouched.
-    Allow,
-}
-
-/// Resource limits applied with `setrlimit`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Limits {
-    /// `RLIMIT_CORE`. Defaults to 0 to avoid dumping secrets to disk.
-    pub core_size: Option<u64>,
-    /// `RLIMIT_NOFILE`.
-    pub nofile: Option<u64>,
-    /// `RLIMIT_FSIZE`, in bytes.
-    pub fsize: Option<u64>,
-    /// `RLIMIT_CPU`, in seconds.
-    pub cpu_seconds: Option<u64>,
-    /// `RLIMIT_AS`, in bytes. Disabled by default: some toolchains reserve a
-    /// large address space.
-    pub address_space: Option<u64>,
-}
-
-impl Default for Limits {
-    fn default() -> Self {
-        Self {
-            core_size: Some(0),
-            nofile: Some(4096),
-            fsize: Some(1024 * 1024 * 1024),
-            cpu_seconds: None,
-            address_space: None,
-        }
-    }
-}
+#[cfg(test)]
+mod test;
+pub use self::{access::Access, rule::Rule, backend::Backend, limits::Limits, network::Network};
 
 /// Full description of the sandbox and of the command to execute.
 ///
@@ -134,17 +20,30 @@ impl Default for Limits {
 /// so the parent process never runs untrusted code itself.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Policy {
+    /// The backend used by the `Jail`
     pub backend: Backend,
+
+    /// The path to the program to spawn / run
     pub program: PathBuf,
+
+    /// The arguments of the program to spawn / run
     pub args: Vec<String>,
+
+    /// The working directory
     pub cwd: Option<PathBuf>,
+
+    /// The env variables
     pub env: BTreeMap<String, String>,
+
     /// When true the helper starts from an empty environment and only exports
     /// `env`. When false the parent environment is inherited before `env` is
     /// applied.
     pub clear_env: bool,
+
     pub rules: Vec<Rule>,
+
     pub network: Network,
+
     pub limits: Limits,
 }
 
@@ -156,8 +55,11 @@ impl Policy {
             args: Vec::new(),
             cwd: None,
             env: BTreeMap::new(),
+
             // A coding agent almost always wants a clean environment: it avoids
             // leaking API keys from the host process.
+            //
+            // So, by default, `clear_env` is true.
             clear_env: true,
             rules: Vec::new(),
             network: Network::Deny,
@@ -165,11 +67,13 @@ impl Policy {
         }
     }
 
+    /// Push an arg to the given [`Policy`]
     pub fn arg(mut self, arg: impl Into<String>) -> Self {
         self.args.push(arg.into());
         self
     }
-
+    
+    /// Push many args to the given [`Policy`]
     pub fn args<I, S>(mut self, args: I) -> Self
     where
         I: IntoIterator<Item = S>,
@@ -179,16 +83,19 @@ impl Policy {
         self
     }
 
+    /// Set the `working directory` of the [`Policy`]
     pub fn cwd(mut self, cwd: impl Into<PathBuf>) -> Self {
         self.cwd = Some(cwd.into());
         self
     }
 
+    /// Insert an env variable in the [`Policy`]
     pub fn env(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         self.env.insert(key.into(), value.into());
         self
     }
 
+    /// Insert many env variables in the [`Policy`]
     pub fn envs<I, K, V>(mut self, vars: I) -> Self
     where
         I: IntoIterator<Item = (K, V)>,
@@ -200,47 +107,57 @@ impl Policy {
         self
     }
 
+    /// Set `clear_env`
     pub fn clear_env(mut self, clear: bool) -> Self {
         self.clear_env = clear;
         self
     }
 
+    /// Set the [backend](`backend::Backend`) of the given [`Policy`]
     pub fn backend(mut self, backend: Backend) -> Self {
         self.backend = backend;
         self
     }
 
+    /// Set the [network](`network::Network`) of the given [`Policy`]
     pub fn network(mut self, network: Network) -> Self {
         self.network = network;
         self
     }
 
+    /// Set the [limits](`limits::Limits`) of the given [`Policy`]
     pub fn limits(mut self, limits: Limits) -> Self {
         self.limits = limits;
         self
     }
 
+    /// Push a rule (path & [access](`access::Access`)) to the given [`Policy`]
     pub fn rule(mut self, path: impl Into<PathBuf>, access: Access) -> Self {
         self.rules.push(Rule::new(path, access));
         self
     }
 
+    /// Push a rule for a path, with `read` access.
     pub fn read(self, path: impl Into<PathBuf>) -> Self {
         self.rule(path, Access::READ)
     }
 
+    /// Push a rule for a path, with `write` access.
     pub fn write(self, path: impl Into<PathBuf>) -> Self {
         self.rule(path, Access::WRITE)
     }
 
+    /// Push a rule for a path, with `execute` access.
     pub fn execute(self, path: impl Into<PathBuf>) -> Self {
         self.rule(path, Access::EXECUTE)
     }
 
+    /// Push a rule for a path, with `read` & `write` access.
     pub fn read_write(self, path: impl Into<PathBuf>) -> Self {
         self.rule(path, Access::READ_WRITE)
     }
 
+    /// Push a rule for a path, with `read` & `execute` access.
     pub fn read_execute(self, path: impl Into<PathBuf>) -> Self {
         self.rule(path, Access::READ_EXECUTE)
     }
@@ -280,17 +197,4 @@ pub fn is_within(parent: &Path, path: &Path) -> bool {
     path.starts_with(parent)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
 
-    #[test]
-    fn builder_accumulates_rules() {
-        let policy = Policy::new("/bin/bash")
-            .read("/usr")
-            .write("/tmp/work")
-            .env("HOME", "/tmp/work");
-        assert_eq!(policy.rules.len(), 2);
-        assert_eq!(policy.env.get("HOME").unwrap(), "/tmp/work");
-    }
-}

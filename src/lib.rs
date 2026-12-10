@@ -23,7 +23,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 mod errors;
 mod helper;
-mod limits;
 mod policy;
 
 #[cfg(target_os = "linux")]
@@ -32,6 +31,7 @@ mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
 
+pub use policy::limits;
 pub use errors::{JailError, JailResult};
 pub use helper::{HELPER_ARG, run_helper_if_requested};
 pub use policy::{Access, Backend, Limits, Network, Policy, Rule, is_within};
