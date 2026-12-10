@@ -4,14 +4,14 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 mod access;
-mod rule;
 mod backend;
 pub mod limits;
 mod network;
+mod rule;
 
 #[cfg(test)]
 mod test;
-pub use self::{access::Access, rule::Rule, backend::Backend, limits::Limits, network::Network};
+pub use self::{access::Access, backend::Backend, limits::Limits, network::Network, rule::Rule};
 
 /// Full description of the sandbox and of the command to execute.
 ///
@@ -72,7 +72,7 @@ impl Policy {
         self.args.push(arg.into());
         self
     }
-    
+
     /// Push many args to the given [`Policy`]
     pub fn args<I, S>(mut self, args: I) -> Self
     where
@@ -196,5 +196,3 @@ impl Policy {
 pub fn is_within(parent: &Path, path: &Path) -> bool {
     path.starts_with(parent)
 }
-
-

@@ -3,7 +3,7 @@
 //! The filter is a denylist rather than the giant allow-list used by birdcage.
 //! An allow-list silently breaks whenever libc or a toolchain starts using a
 //! new syscall (`fchmodat2`, `map_shadow_stack`, ...). A short denylist of
-//! genuinely dangerous operations is stable and still blocks the escape
+//! dangerous operations is stable and still blocks the escape
 //! primitives that matter when combined with Landlock / namespaces.
 //!
 //! Denied syscalls return `EPERM`; tools tend to handle `EPERM` better than a
@@ -20,6 +20,7 @@ use crate::{JailError, JailResult, Network, Policy};
 
 #[cfg(target_arch = "x86_64")]
 const ARCH: TargetArch = TargetArch::x86_64;
+
 #[cfg(target_arch = "aarch64")]
 const ARCH: TargetArch = TargetArch::aarch64;
 

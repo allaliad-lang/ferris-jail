@@ -1,6 +1,5 @@
 //! Macro for [`ferris-jail`](`https://github.com/allaliad-lang/ferris-jail`)
 
-
 use quote::quote;
 use syn::{ItemFn, parse_macro_input};
 extern crate proc_macro;
@@ -10,10 +9,15 @@ fn is_cfg(attr: &syn::Attribute) -> bool {
 }
 
 #[proc_macro_attribute]
-pub fn main(_attr: proc_macro::TokenStream, item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+pub fn main(
+    _attr: proc_macro::TokenStream,
+    item: proc_macro::TokenStream,
+) -> proc_macro::TokenStream {
     let function = parse_macro_input!(item);
 
-    let ItemFn { attrs, sig, block, .. } = function;
+    let ItemFn {
+        attrs, sig, block, ..
+    } = function;
 
     let (cfg_attrs, other_attrs): (Vec<_>, Vec<_>) = attrs.into_iter().partition(is_cfg);
     let output = &sig.output;

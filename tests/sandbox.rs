@@ -3,8 +3,8 @@
 //! This test binary doubles as its own sandbox helper. It runs `sh` commands
 //! and asserts that the policy is actually enforced.
 
-use std::path::Path;
 use ferris_jail::{Backend, Jail, Network, Policy};
+use std::path::Path;
 
 fn main() {
     ferris_jail::init();

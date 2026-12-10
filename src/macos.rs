@@ -87,7 +87,7 @@ fn build_profile(policy: &Policy) -> JailResult<CString> {
 fn escape_path(path: &std::path::Path) -> JailResult<String> {
     let canonical =
         std::fs::canonicalize(path).map_err(|_| JailError::InvalidPath(path.to_path_buf()))?;
-        
+
     let mut text = canonical
         .into_os_string()
         .into_string()

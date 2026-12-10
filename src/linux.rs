@@ -17,7 +17,7 @@ pub(crate) fn apply_and_exec(policy: &Policy) -> JailResult<()> {
 
     match policy.backend {
         Backend::Trusted => {}
-        
+
         Backend::Landlock => landlock::apply(policy)?,
 
         Backend::Namespace => {

@@ -42,12 +42,12 @@ impl Access {
     };
 
     /// Enables `read` and `write` (just like [`WRITE`](`Access::WRITE`))
-    /// 
+    ///
     /// The only difference with [`WRITE`](`Access::WRITE`) is the name.
     pub const READ_WRITE: Self = Self::WRITE;
 
     /// Enables `read` and `execute` (just like [`EXECUTE`](`Access::EXECUTE`))
-    /// 
+    ///
     /// The only difference with [`EXECUTE`](`Access::EXECUTE`) is the name.
     pub const READ_EXECUTE: Self = Self::EXECUTE;
 

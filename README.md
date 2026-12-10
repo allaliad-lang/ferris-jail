@@ -2,8 +2,6 @@
 
 A small process sandbox for Linux and macOS.
 
-`ferris-jail` is used by [GCode](`https://github.com/VRAM-RAM/gcode`) to run a real `bash` without giving the model unrestricted access to your machine.
-
 <div align="center">
   <img src="./assets/ferris-with-his-jail.svg" alt="ferris with his jail" width="500">
 </div>
@@ -13,16 +11,75 @@ A small process sandbox for Linux and macOS.
 
 ## Usage
 
-### Without macro
+With the optional `macro` feature:
+
+```toml
+ferris-jail = { version = "0.1", features = ["macro"] }
+```
 
 ```rust
-fn main() {
-    ferris_jail::init();
+use ferris_jail::{Jail, Policy};
 
+#[ferris_jail::main]
+fn main() {
+    let status = Jail::new(
+        Policy::new("/bin/bash")
+            .args(["-c", "cargo test"])
+            .cwd("/path/to/project")
+            .read_write("/path/to/project")
+            .read_execute("/usr"),
+    )
+    .run()
+    .expect("sandbox setup failed");
+
+    assert!(status.success());
 }
 ```
 
-For async applications, build the command and convert it:
+Without the feature, call `ferris_jail::init()` first, before any thread is
+spawned:
+
+```rust
+use ferris_jail::{Jail, Policy};
+
+fn main() {
+    ferris_jail::init();
+
+    let policy = Policy::new("/bin/bash")
+        .args(["-c", "cargo test"])
+        .cwd("/path/to/project")
+        .read_write("/path/to/project")
+        .read_execute("/usr");
+
+    let status = Jail::new(policy).run().expect("sandbox setup failed");
+    assert!(status.success());
+}
+```
+
+For the common `bash -c` case, `Jail::shell("cargo test")` builds the policy
+for you, and `Jail` re-exposes the rule builders:
+
+```rust
+use ferris_jail::Jail;
+
+fn main() {
+    ferris_jail::init();
+
+    let status = Jail::shell("cargo test")
+        .cwd("/path/to/project")
+        .read_write("/path/to/project")
+        .read_execute("/usr")
+        .run()
+        .expect("sandbox setup failed");
+
+    assert!(status.success());
+}
+```
+
+`#[ferris_jail::main]` also works on `async fn main`: it generates a synchronous wrapper that calls `init()` *before* the runtime starts, so the sandbox is never installed from a multithreaded process.
+
+For async applications that drive the child themselves, build the command and
+convert it:
 
 ```rust
 let command = Jail::new(policy).command()?;
@@ -30,6 +87,10 @@ let child = tokio::process::Command::from(command)
     .kill_on_drop(true)
     .spawn()?;
 ```
+
+The policy is passed to the helper through an anonymous in-memory file
+descriptor (`memfd` on Linux, unlinked POSIX shared memory on macOS), so no
+temporary file is created.
 
 ## Linux backends
 
@@ -58,3 +119,7 @@ let child = tokio::process::Command::from(command)
 - macOS `sandbox_init` is deprecated by Apple but remains functional.
 
 - Landlock cannot restrict UDP or DNS, so network denial also uses seccomp.
+
+## License
+
+`ferris-jail` is licensed under [`Apache 2.0`](./LICENCE-APACHE) and [`CeCLL-B`](./LICENSE-CECILL-B-EN). Choose the one that best fits your needs.

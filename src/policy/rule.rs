@@ -5,15 +5,17 @@ use serde::{Deserialize, Serialize};
 use crate::Access;
 
 /// A single path rule.
-/// 
-/// ## Example 
-/// 
+///
+/// ## Example
+///
 /// ```mock
 /// Rule {
 ///     path: "/home/user/dev/ferris-jail/",
 ///     access: Access::Read,
 /// }
 /// ```
+///
+/// Used by [`Policy`](`super::Policy`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Rule {
     pub path: PathBuf,

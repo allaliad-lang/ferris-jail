@@ -33,7 +33,6 @@ impl Default for Limits {
     }
 }
 
-
 /// Apply `setrlimit` limits to the current (helper) process.
 ///
 /// Failures are fatal: a limit which was requested by the policy must be in
@@ -58,21 +57,21 @@ pub(crate) fn apply(limits: &Limits) -> JailResult<()> {
 }
 
 /// Sets an `RLIMIT`.
-/// 
+///
 /// ### Arguments
-/// 
+///
 /// #### `resource`
-/// 
-/// The targeted resource you want to set. 
-/// 
+///
+/// The targeted resource you want to set.
+///
 /// See `https://www.unix.com/man_page/linux/2/setrlimit/` for the doc.
-/// 
-/// #### `value` 
-/// 
+///
+/// #### `value`
+///
 /// The exact value you want to set, for `rlim_cur` and `rlim_max`
-/// 
+///
 /// #### `name`
-/// 
+///
 /// The name of the limit you're trying to set (used when returning an error, if needed)
 fn set(resource: libc::c_int, value: u64, name: &str) -> JailResult<()> {
     let limit = libc::rlimit {
