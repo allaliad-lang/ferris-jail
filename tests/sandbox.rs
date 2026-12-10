@@ -4,14 +4,10 @@
 //! and asserts that the policy is actually enforced.
 
 use std::path::Path;
-use std::process::ExitCode;
-
 use ferris_jail::{Backend, Jail, Network, Policy};
 
 fn main() {
-    if let Some(code) = ferris_jail::run_helper_if_requested() {
-        std::process::exit(if code == ExitCode::SUCCESS { 0 } else { 1 });
-    }
+    ferris_jail::init();
 
     let mut failures = Vec::new();
 

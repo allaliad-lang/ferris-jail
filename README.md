@@ -13,26 +13,12 @@ A small process sandbox for Linux and macOS.
 
 ## Usage
 
+### Without macro
+
 ```rust
-use ferris_jail::{Jail, Network, Policy};
-
 fn main() {
-    if let Some(code) = ferris_jail::run_helper_if_requested() {
-        std::process::exit(if code == std::process::ExitCode::SUCCESS { 0 } else { 1 });
-    }
+    ferris_jail::init();
 
-    let policy = Policy::new("/bin/bash") 
-        .arg("-c")
-        .arg("cargo test")
-        .cwd("/path/to/project")
-        .network(Network::Deny)
-        .read_write("/path/to/project")
-        .read_execute("/usr")
-        .read("/etc/ld.so.cache");
-
-    let status = Jail::new(policy).spawn().unwrap().wait().unwrap();
-
-    println!("{status}");
 }
 ```
 

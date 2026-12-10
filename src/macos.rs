@@ -53,7 +53,6 @@ fn build_profile(policy: &Policy) -> JailResult<CString> {
     profile.push_str("(allow sysctl-read)\n");
     profile.push_str("(allow mach-lookup)\n");
     profile.push_str("(allow file-read-metadata)\n");
-    profile.push_str("(allow file-read-metadata)\n");
     // A sandboxed process on macOS needs to read the root directory itself at
     // startup; allowing only subtrees of "/" makes it abort (SIGABRT) in dyld.
     profile.push_str("(allow file-read-data (literal \"/\"))\n");

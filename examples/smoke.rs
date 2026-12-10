@@ -4,14 +4,10 @@
 //! argument is consumed by `run_helper_if_requested`, so this `main` never
 //! reaches the argument parsing code.
 
-use std::process::ExitCode;
-
 use ferris_jail::{Backend, Jail, Network, Policy};
 
 fn main() {
-    if let Some(code) = ferris_jail::run_helper_if_requested() {
-        std::process::exit(if code == ExitCode::SUCCESS { 0 } else { 1 });
-    }
+    ferris_jail::init();
 
     let mut args = std::env::args().skip(1);
     let command = args.next().unwrap_or_else(|| "echo hello".to_string());

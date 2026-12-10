@@ -19,6 +19,7 @@ use std::fs::OpenOptions;
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
+use std::process::ExitCode;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 mod errors;
@@ -40,6 +41,12 @@ pub use helper::{HELPER_ARG, run_helper_if_requested};
 pub use policy::{Access, Backend, Limits, Network, Policy, Rule, is_within};
 
 static POLICY_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+pub fn init() {
+    if let Some(code) = run_helper_if_requested() {
+        std::process::exit(if code == ExitCode::SUCCESS { 0 } else { 1 });
+    }
+}
 
 /// A configured sandbox, ready to launch.
 #[derive(Debug, Clone)]
