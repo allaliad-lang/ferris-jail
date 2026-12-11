@@ -5,10 +5,14 @@ use std::process::Command;
 
 use crate::{Backend, JailError, JailResult, Policy};
 
+use capabilities::Capabilities;
+
+mod capabilities;
 mod landlock;
 mod namespace;
 mod namespaces;
 mod path_exceptions;
+mod restrictions;
 mod seccomp;
 
 pub(crate) fn apply_and_exec(policy: &Policy) -> JailResult<()> {
@@ -18,9 +22,13 @@ pub(crate) fn apply_and_exec(policy: &Policy) -> JailResult<()> {
     match policy.backend {
         Backend::Trusted => {}
 
-        Backend::Landlock => landlock::apply(policy)?,
+        Backend::Landlock => {
+            Capabilities::LANDLOCK_FALLBACK.ensure_covers(policy, "the Landlock backend")?;
+            landlock::apply(policy)?;
+        }
 
         Backend::Namespace => {
+            Capabilities::NAMESPACE.ensure_covers(policy, "the namespace backend")?;
             namespace::apply(policy)
                 .map_err(|error| JailError::Setup(format!("namespace backend failed: {error}")))?;
         }
@@ -32,6 +40,9 @@ pub(crate) fn apply_and_exec(policy: &Policy) -> JailResult<()> {
             // back to Landlock. Any failure *after* mounts have started is
             // fatal and is propagated.
             if !namespace::apply(policy)? {
+                // Only fall back when Landlock + seccomp can still enforce
+                // everything the caller asked for. Never downgrade silently.
+                Capabilities::LANDLOCK_FALLBACK.ensure_covers(policy, "the Landlock fallback")?;
                 landlock::apply(policy)?;
             }
         }
@@ -64,6 +75,10 @@ fn exec(policy: &Policy) -> JailResult<()> {
         command.env_clear();
     }
     command.envs(&policy.env);
+
+    // Never let the target inherit descriptors opened by the host: Landlock
+    // does not revoke access through already-open files or sockets.
+    crate::fds::close_inherited()?;
 
     let error = command.exec();
     Err(JailError::Setup(format!(

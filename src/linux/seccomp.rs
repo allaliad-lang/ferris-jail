@@ -4,7 +4,9 @@
 //! An allow-list silently breaks whenever libc or a toolchain starts using a
 //! new syscall (`fchmodat2`, `map_shadow_stack`, ...). A short denylist of
 //! dangerous operations is stable and still blocks the escape
-//! primitives that matter when combined with Landlock / namespaces.
+//! primitives that matter when combined with Landlock / namespaces. Network
+//! denial is the exception: it is an allow-list on `socket` families, so a
+//! family we do not know about cannot slip through.
 //!
 //! Denied syscalls return `EPERM`; tools tend to handle `EPERM` better than a
 //! confusing `ENOSYS`.
@@ -79,19 +81,19 @@ pub(crate) fn apply(policy: &Policy) -> JailResult<()> {
     }
 
     if policy.network == Network::Deny {
-        let socket_rules = vec![
-            family_rule(libc::AF_INET as u64)?,
-            family_rule(libc::AF_INET6 as u64)?,
-            family_rule(libc::AF_PACKET as u64)?,
-        ];
-        rules.insert(libc::SYS_socket as i64, socket_rules);
+        // Allow-list rather than a denylist: only local IPC sockets may be
+        // created. Any other family, including ones this crate does not know
+        // about (`AF_VSOCK`, `AF_SMC`, `AF_NETLINK`, ...), is denied, so the
+        // policy cannot be silently weakened by a family we forgot to list.
+        let rule = not_family_rule(libc::AF_UNIX)?;
+        rules.insert(libc::SYS_socket as i64, vec![rule]);
     }
 
     let filter = SeccompFilter::new(
         rules,
         // Default action for syscalls which are not listed: allow.
         SeccompAction::Allow,
-        // Action for matching denylist entries.
+        // Action for matching rules.
         SeccompAction::Errno(libc::EPERM as u32),
         ARCH,
     )
@@ -107,9 +109,10 @@ pub(crate) fn apply(policy: &Policy) -> JailResult<()> {
     Ok(())
 }
 
-fn family_rule(domain: u64) -> JailResult<SeccompRule> {
-    let condition = SeccompCondition::new(0, SeccompCmpArgLen::Dword, SeccompCmpOp::Eq, domain)
-        .map_err(|error| JailError::Setup(format!("seccomp condition: {error}")))?;
+fn not_family_rule(domain: libc::c_int) -> JailResult<SeccompRule> {
+    let condition =
+        SeccompCondition::new(0, SeccompCmpArgLen::Dword, SeccompCmpOp::Ne, domain as u64)
+            .map_err(|error| JailError::Setup(format!("seccomp condition: {error}")))?;
 
     SeccompRule::new(vec![condition])
         .map_err(|error| JailError::Setup(format!("seccomp rule: {error}")))

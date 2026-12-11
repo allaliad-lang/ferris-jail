@@ -28,6 +28,7 @@ resolver = "2"
 macro = ["dep:ferris-jail-macros"]   # opt-in
 
 [target.'cfg(target_os = "linux")'.dependencies]
+bitflags = "2"
 landlock = "0.4.8"
 libc = "0.2"
 seccompiler = "0.3.0"
@@ -43,6 +44,11 @@ tokio = { version = "1", features = ["macros", "process", "rt-multi-thread"] }
 [[test]]
 name = "sandbox"
 path = "tests/sandbox.rs"
+harness = false
+
+[[test]]
+name = "cargo"
+path = "tests/cargo.rs"
 harness = false
 
 [[example]]

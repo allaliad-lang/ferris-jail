@@ -10,7 +10,7 @@
 //! ferris-jail = { version = "0.1", features = ["macro"] }
 //! ```
 //!
-//! ```rust
+//! ```ignore
 //! use ferris_jail::{Jail, Policy};
 //!
 //! #[ferris_jail::main]
@@ -37,6 +37,7 @@ use std::os::unix::process::CommandExt;
 use std::process::{ExitCode, Output, Stdio};
 
 mod errors;
+mod fds;
 mod helper;
 mod policy;
 mod transport;
@@ -61,6 +62,20 @@ pub use policy::{Access, Backend, Limits, Network, Policy, Rule, is_within};
 /// returns. In normal mode it returns immediately.
 ///
 /// The `macro` feature's `#[ferris_jail::main]` attribute inserts this call for you, including for `async fn main`.
+///
+/// ### Example
+///
+/// ```no_run
+/// use ferris_jail::{init, Jail};
+///
+/// fn main() {
+///     init();
+///
+///     let _ = Jail::shell("echo hello")
+///         .execute(".")
+///         .run();
+/// }
+/// ```
 pub fn init() {
     if let Some(code) = run_helper_if_requested() {
         std::process::exit(if code == ExitCode::SUCCESS { 0 } else { 1 });
@@ -80,8 +95,22 @@ impl Jail {
 
     /// Convenience constructor for `bash -c <command>`.
     ///
-    /// Combine it with the rule builders below, e.g.
-    /// `Jail::shell("cargo test").read_write(".").read_execute("/usr")`.
+    ///
+    /// ### Example
+    ///
+    /// ```no_run
+    /// use ferris_jail::Jail;
+    ///
+    /// fn main() {
+    ///     ferris_jail::init();
+    ///
+    ///     let _ = Jail::shell("cargo test")
+    ///         .read_write(".")
+    ///         .read_execute("/usr")
+    ///         .run();
+    /// }
+    /// ```
+    ///
     pub fn shell(command: impl Into<String>) -> Self {
         Self::new(Policy::new("/bin/bash").arg("-c").arg(command))
     }
@@ -192,8 +221,7 @@ impl Jail {
     /// Build the [`std::process::Command`] which runs the helper.
     ///
     /// The returned command inherits stdio by default. Callers may change
-    /// stdio, then spawn it directly or convert it to
-    /// `tokio::process::Command`. The helper re-`exec`s `policy.program`, so
+    /// stdio, then spawn it directly or convert it to `tokio::process::Command`. The helper re-`exec`s `policy.program`, so
     /// the returned child *is* the sandboxed command after startup.
     ///
     /// The policy is handed to the helper through an anonymous, inherited file

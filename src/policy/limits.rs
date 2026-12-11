@@ -79,7 +79,14 @@ fn set(resource: libc::c_int, value: u64, name: &str) -> JailResult<()> {
         rlim_max: value as libc::rlim_t,
     };
 
-    if unsafe { libc::setrlimit(resource, &limit) } != 0 {
+    // glibc declares `setrlimit` with a `u32` resource type while macOS (and
+    // musl) use `c_int`.
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    let result = unsafe { libc::setrlimit(resource as libc::__rlimit_resource_t, &limit) };
+    #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+    let result = unsafe { libc::setrlimit(resource, &limit) };
+
+    if result != 0 {
         return Err(JailError::Setup(format!(
             "cannot set {name} to {value}: {}",
             std::io::Error::last_os_error()

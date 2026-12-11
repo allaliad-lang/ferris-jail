@@ -44,7 +44,7 @@ pub(crate) fn seal(policy: &Policy) -> JailResult<File> {
     }
 
     let target = ptr.cast::<u8>();
-    
+
     unsafe {
         // A fixed-size header stores the real payload length: the mapped region
         // may be page-rounded, so the helper cannot rely on `fstat`.
@@ -122,7 +122,7 @@ pub(crate) fn unseal(fd: RawFd) -> JailResult<Policy> {
             serde_json::from_slice::<Policy>(bytes).map_err(JailError::from)
         }
     };
-    
+
     // Always unmap before returning.
     unsafe {
         libc::munmap(ptr, len);

@@ -114,6 +114,11 @@ temporary file is created.
 - `RLIMIT_NPROC` is per-UID and unreliable on a desktop use cgroups v2 for a
   hard fork limit.
 
+- The helper closes every inherited descriptor above stdio before `exec`.
+  A sandboxed command cannot use files or sockets which the host already had
+  open, since neither Landlock nor Seatbelt revokes access through open
+  descriptors.
+
 - The namespace backend does not create a PID namespace, so a sandboxed process
   sees the host's `/proc`, can still signal other processes owned by the same
   user, and the sandbox cannot mount a fresh procfs. The filesystem and network
@@ -122,8 +127,11 @@ temporary file is created.
 
 - macOS `sandbox_init` is deprecated by Apple but remains functional.
 
-- Landlock cannot restrict UDP or DNS, so network denial also uses seccomp.
+- Landlock cannot restrict UDP or DNS, so `Network::Deny` is enforced by
+  seccomp: `socket` is denied for every family except `AF_UNIX`, and inherited
+  sockets are closed. This also covers families such as `AF_VSOCK` or
+  `AF_NETLINK` which a denylist would miss.
 
 ## License
 
-`ferris-jail` is licensed under [`Apache 2.0`](./LICENCE-APACHE) and [`CeCLL-B`](./LICENSE-CECILL-B-EN). Choose the one that best fits your needs.
+`ferris-jail` is licensed under [`Apache 2.0`](./LICENCE-APACHE) and [`CeCILL-B`](./LICENSE-CECILL-B-EN). Choose the one that best fits your needs.

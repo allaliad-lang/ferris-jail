@@ -13,22 +13,24 @@ use landlock::{
 use crate::policy::Access as PolicyAccess;
 use crate::{JailError, JailResult, Policy};
 
-/// Newest ABI known to the `landlock` crate. `BestEffort` compatibility
-/// silently drops access rights which the running kernel does not know, and a
-/// check below rejects kernels where Landlock is entirely unavailable.
-const REQUESTED_ABI: ABI = ABI::V10;
-
 pub(crate) fn apply(policy: &Policy) -> JailResult<()> {
+    // Query the ABI the running kernel actually supports. Requesting rights
+    // from a newer ABI under `BestEffort` makes Landlock silently drop them,
+    // which weakens the policy. Pinning the request to the effective ABI and
+    // requiring full enforcement keeps the sandbox fail-closed.
+    let abi = current_abi()?;
+
     let ruleset = Ruleset::default()
-        .set_compatibility(CompatLevel::BestEffort)
-        .handle_access(AccessFs::from_all(REQUESTED_ABI))
+        .set_compatibility(CompatLevel::HardRequirement)
+        .handle_access(AccessFs::from_all(abi))
         .map_err(|error| JailError::Setup(format!("landlock handle_access: {error}")))?
         .create()
         .map_err(|error| JailError::Setup(format!("landlock create: {error}")))?;
 
     let mut rules = Vec::with_capacity(policy.rules.len());
+
     for rule in &policy.rules {
-        let access = access_fs(rule.access);
+        let access = access_fs(rule.access, abi);
         if access.is_empty() {
             continue;
         }
@@ -47,10 +49,12 @@ pub(crate) fn apply(policy: &Policy) -> JailResult<()> {
         .restrict_self()
         .map_err(|error| JailError::Setup(format!("landlock restrict_self: {error}")))?;
 
-    if status.ruleset == RulesetStatus::NotEnforced {
+    // `HardRequirement` should make this unreachable, but check explicitly:
+    // a partially enforced ruleset must never be treated as success.
+    if status.ruleset != RulesetStatus::FullyEnforced {
         return Err(JailError::Unsupported(format!(
-            "Landlock is not available on this kernel ({:?})",
-            status.landlock
+            "Landlock could not enforce every requested access right ({:?}, {:?})",
+            status.ruleset, status.landlock
         )));
     }
 
@@ -63,17 +67,51 @@ pub(crate) fn apply(policy: &Policy) -> JailResult<()> {
     Ok(())
 }
 
-fn access_fs(access: PolicyAccess) -> BitFlags<AccessFs> {
+/// Query the Landlock ABI supported by the running kernel.
+///
+/// The `landlock` crate keeps its runtime detection private, so this calls
+/// `landlock_create_ruleset(NULL, 0, LANDLOCK_CREATE_RULESET_VERSION)`
+/// directly, as documented in `landlock(2)`.
+fn current_abi() -> JailResult<ABI> {
+    /// `LANDLOCK_CREATE_RULESET_VERSION` from the kernel UAPI; `libc` does not
+    /// export it.
+    const CREATE_RULESET_VERSION: libc::c_ulong = 1;
+
+    let version = unsafe {
+        libc::syscall(
+            libc::SYS_landlock_create_ruleset,
+            std::ptr::null::<libc::c_void>(),
+            0 as libc::c_ulong,
+            CREATE_RULESET_VERSION,
+        )
+    };
+
+    if version < 0 {
+        let error = std::io::Error::last_os_error();
+        return Err(JailError::Unsupported(format!(
+            "cannot query the Landlock ABI: {error}"
+        )));
+    }
+
+    match ABI::from(version as i32) {
+        ABI::Unsupported => Err(JailError::Unsupported(
+            "this kernel does not support Landlock".into(),
+        )),
+        abi => Ok(abi),
+    }
+}
+
+fn access_fs(access: PolicyAccess, abi: ABI) -> BitFlags<AccessFs> {
     let mut result = BitFlags::EMPTY;
 
     if access.read {
-        result |= AccessFs::from_read(REQUESTED_ABI);
+        result |= AccessFs::from_read(abi);
     }
     if access.execute {
         result |= AccessFs::Execute;
     }
     if access.write {
-        result |= AccessFs::from_write(REQUESTED_ABI);
+        result |= AccessFs::from_write(abi);
     }
 
     result

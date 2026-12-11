@@ -5,7 +5,7 @@
 //! directory, and docs.rs cannot reach files in a private repository. Inlining
 //! the SVG keeps the crate docs self-contained: the image renders locally, on
 //! docs.rs, and offline.
-//! 
+//!
 //! Yes. I really want ferris to be in docs.rs. With his cute jail.
 
 use std::env;

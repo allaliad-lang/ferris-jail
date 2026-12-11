@@ -37,6 +37,9 @@ pub(crate) fn apply_and_exec(policy: &Policy) -> JailResult<()> {
     }
     command.envs(&policy.env);
 
+    // Seatbelt does not revoke access through already-open descriptors.
+    crate::fds::close_inherited()?;
+
     let error = command.exec();
     Err(JailError::Setup(format!(
         "cannot execute `{}`: {error}",
