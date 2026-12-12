@@ -16,3 +16,10 @@ pub enum Network {
     /// Leave networking untouched.
     Allow,
 }
+
+impl Network {
+    /// Returns `true` if network is allowed.
+    pub fn is_allowed(&self) -> bool {
+        matches!(self, Self::Allow)
+    }
+}
