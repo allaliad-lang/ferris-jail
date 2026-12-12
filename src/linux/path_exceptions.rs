@@ -6,6 +6,13 @@ use crate::JailResult;
 use super::namespaces::MountAttrFlags;
 
 /// Filesystem entries which must be visible inside the mount namespace.
+///
+/// Paths are canonicalized with [`std::fs::canonicalize`], which follows every
+/// symlink. The original path is kept when it differed so the sandbox root can
+/// recreate the link (for example `/bin` -> `/usr/bin`).
+///
+/// See [`path_resolution(7)`](https://man7.org/linux/man-pages/man7/path_resolution.7.html)
+/// and [`realpath(3)`](https://man7.org/linux/man-pages/man3/realpath.3.html).
 #[derive(Default)]
 pub(crate) struct PathExceptions {
     /// Canonical path -> mount flags.

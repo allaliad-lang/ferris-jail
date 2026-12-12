@@ -10,6 +10,12 @@
 //!
 //! Denied syscalls return `EPERM`; tools tend to handle `EPERM` better than a
 //! confusing `ENOSYS`.
+//!
+//! References:
+//! - [`seccomp(2)`](https://man7.org/linux/man-pages/man2/seccomp.2.html)
+//! - [`socket(2)`](https://man7.org/linux/man-pages/man2/socket.2.html)
+//! - [Seccomp BPF](https://docs.kernel.org/userspace-api/seccomp_filter.html)
+//! - [`seccompiler`](https://docs.rs/seccompiler/)
 
 use std::collections::BTreeMap;
 

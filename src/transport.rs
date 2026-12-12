@@ -6,6 +6,12 @@
 //! line. Nothing is ever written to a path: on Linux this is a `memfd`, on
 //! macOS it is a POSIX shared-memory object which is unlinked immediately.
 //! This keeps the crate free of global counters and temporary-file cleanup.
+//!
+//! References:
+//! - [`memfd_create(2)`](https://man7.org/linux/man-pages/man2/memfd_create.2.html)
+//! - [`shm_open(3)`](https://man7.org/linux/man-pages/man3/shm_open.3.html)
+//! - [`mmap(2)`](https://man7.org/linux/man-pages/man2/mmap.2.html)
+//! - [`fcntl(2)`](https://man7.org/linux/man-pages/man2/fcntl.2.html)
 
 use std::fs::File;
 use std::mem::size_of;

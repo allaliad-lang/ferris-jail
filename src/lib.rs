@@ -30,7 +30,22 @@
 //! }
 //! ```
 //!
-//! For more usage informations, please refeer to the [`README`](`https://github.com/allaliad-lang/ferris-jail`) of the repository.
+//! For more usage information, refer to the [`README`](https://github.com/allaliad-lang/ferris-jail) of the repository.
+//!
+//! ## Platform mechanisms
+//!
+//! | Platform | Filesystem | Network | Syscalls |
+//! | --- | --- | --- | --- |
+//! | Linux, `Backend::Namespace` | user + mount namespaces (`pivot_root`) | network namespace (`CLONE_NEWNET`) | seccomp |
+//! | Linux, `Backend::Landlock` | Landlock | seccomp (`socket` family allow-list) | seccomp |
+//! | Linux, `Backend::Auto` | namespaces, then Landlock | namespaces, then seccomp | seccomp |
+//! | macOS | Seatbelt (`sandbox_init`) | Seatbelt | Seatbelt |
+//!
+//! References:
+//! - [Landlock userspace API](https://docs.kernel.org/userspace-api/landlock.html)
+//! - [`seccomp(2)`](https://man7.org/linux/man-pages/man2/seccomp.2.html)
+//! - [`namespaces(7)`](https://man7.org/linux/man-pages/man7/namespaces.7.html)
+//! - [`sandbox_init(3)`](https://www.unix.com/man-page/osx/3/sandbox_init/)
 
 use std::os::fd::AsRawFd;
 use std::os::unix::process::CommandExt;

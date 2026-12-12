@@ -2,7 +2,12 @@
 //!
 //! `sandbox_init` is deprecated but remains the only stable way to install a
 //! Sandbox profile from a third-party process. It is called from the
-//! single-threaded helper, never from the GCode/Tokio process.
+//! single-threaded helper, never from a GCode/Tokio process.
+//!
+//! References:
+//! - [`sandbox_init(3)`](https://www.unix.com/man-page/osx/3/sandbox_init/)
+//! - [`sandbox-exec(1)`](https://www.unix.com/man-page/osx/1/sandbox-exec/)
+//! - [Seatbelt profile language](https://reverse.put.as/wp-content/uploads/2011/09/Apple-Sandbox-Guide-v1.0.pdf)
 
 use std::ffi::{CStr, CString};
 use std::os::unix::process::CommandExt;

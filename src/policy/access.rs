@@ -5,6 +5,13 @@ use serde::{Deserialize, Serialize};
 /// Landlock and Seatbelt are allow-list models: rights not listed here are
 /// denied. `write` implies `read` because most tools cannot write a file they
 /// cannot read back.
+///
+/// The bits map to Landlock access rights: `read` covers `ReadFile`/`ReadDir`,
+/// `execute` covers `Execute`, and `write` covers `WriteFile`, `Truncate` and
+/// the `Make*`/`Remove*` rights. Directory-only rights are automatically
+/// removed for rules which point at a regular file.
+///
+/// See [Landlock access rights](https://docs.kernel.org/userspace-api/landlock.html#access-rights).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Access {
     pub read: bool,

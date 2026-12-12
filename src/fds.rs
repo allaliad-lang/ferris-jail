@@ -7,6 +7,12 @@
 //! descriptor which is outside the file allow-list. Neither Landlock nor
 //! Seatbelt revokes access through already-open descriptors, so the only
 //! fail-closed option is to close them.
+//!
+//! References:
+//! - [`close_range(2)`](https://man7.org/linux/man-pages/man2/close_range.2.html)
+//! - [`close(2)`](https://man7.org/linux/man-pages/man2/close.2.html)
+//! - [`fcntl(2)`](https://man7.org/linux/man-pages/man2/fcntl.2.html)
+//! - [`execve(2)`](https://man7.org/linux/man-pages/man2/execve.2.html)
 
 use crate::JailResult;
 

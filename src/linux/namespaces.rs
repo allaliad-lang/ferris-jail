@@ -4,6 +4,13 @@
 //! root, bind-mount only the paths allowed by the policy, make it the new
 //! root with `pivot_root`, and detach the old root. Processes can then only
 //! reach what the policy mounted.
+//!
+//! References:
+//! - [`mount(2)`](https://man7.org/linux/man-pages/man2/mount.2.html)
+//! - [`mount_setattr(2)`](https://man7.org/linux/man-pages/man2/mount_setattr.2.html)
+//! - [`pivot_root(2)`](https://man7.org/linux/man-pages/man2/pivot_root.2.html)
+//! - [`umount2(2)`](https://man7.org/linux/man-pages/man2/umount2.2.html)
+//! - [Shared subtrees](https://docs.kernel.org/filesystems/sharedsubtree.html)
 
 use std::ffi::{CStr, CString};
 use std::fs::{self, File};
@@ -24,6 +31,13 @@ pub(crate) fn setup_mount_namespace(exceptions: PathExceptions) -> io::Result<()
 
     mount_tmpfs(&root_c)?;
 
+    // `/proc` is needed by most runtimes and by `ps`. This backend has no PID
+    // namespace, so expose the host's procfs instead of mounting a fresh one:
+    // a new procfs would belong to the initial user namespace and mounting it
+    // from here is refused with `EPERM`. If the policy already bind-mounts
+    // `/proc`, keep that mount (and its flags) instead of mounting over it.
+    let proc_is_mounted_by_policy = exceptions.bind_mounts.contains_key(Path::new("/proc"));
+
     // Parents must be created before their children.
     let mut entries: Vec<(PathBuf, MountAttrFlags)> = exceptions.bind_mounts.into_iter().collect();
     entries.sort_by_key(|(path, _)| path.components().count());
@@ -41,13 +55,11 @@ pub(crate) fn setup_mount_namespace(exceptions: PathExceptions) -> io::Result<()
         recreate_symlink(&root, &link, &target)?;
     }
 
-    // `/proc` is needed by most runtimes and by `ps`. This backend has no PID
-    // namespace, so expose the host's procfs instead of mounting a fresh one:
-    // a new procfs would belong to the initial user namespace and mounting it
-    // from here is refused with `EPERM`.
-    let proc_destination = root.join("proc");
-    fs::create_dir_all(&proc_destination)?;
-    bind_mount(Path::new("/proc"), &proc_destination)?;
+    if !proc_is_mounted_by_policy {
+        let proc_destination = root.join("proc");
+        fs::create_dir_all(&proc_destination)?;
+        bind_mount(Path::new("/proc"), &proc_destination)?;
+    }
 
     swap_root(&root)?;
 
@@ -78,7 +90,17 @@ fn make_root() -> io::Result<PathBuf> {
 }
 
 /// Create the mount point for `source` inside `destination`.
+///
+/// A destination which already exists is left untouched: it was created by an
+/// ancestor bind mount. Mounting a child of an already-mounted (and possibly
+/// read-only) directory over its existing file or directory is fine, but
+/// creating a *new* file there would fail with `EROFS`. This matters for
+/// policies which allow both `/etc` and `/etc/ld.so.cache`, for example.
 fn prepare_destination(source: &Path, destination: &Path) -> io::Result<()> {
+    if destination.symlink_metadata().is_ok() {
+        return Ok(());
+    }
+
     let metadata = source.metadata()?;
 
     if metadata.is_dir() {

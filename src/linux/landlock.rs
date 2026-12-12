@@ -4,6 +4,11 @@
 //! reachable. Combined with the seccomp filter this gives filesystem
 //! confinement without user namespaces, which is what makes it work on
 //! distributions that restrict unprivileged `CLONE_NEWUSER`.
+//!
+//! References:
+//! - [Landlock userspace API](https://docs.kernel.org/userspace-api/landlock.html)
+//! - [`landlock_create_ruleset(2)`](https://man7.org/linux/man-pages/man2/landlock_create_ruleset.2.html)
+//! - [`landlock_restrict_self(2)`](https://man7.org/linux/man-pages/man2/landlock_restrict_self.2.html)
 
 use landlock::{
     ABI, Access, AccessFs, BitFlags, CompatLevel, Compatible, PathBeneath, PathFd, Ruleset,
@@ -13,6 +18,11 @@ use landlock::{
 use crate::policy::Access as PolicyAccess;
 use crate::{JailError, JailResult, Policy};
 
+/// Apply the policy as a Landlock ruleset and restrict the helper.
+///
+/// The ruleset is built with [`CompatLevel::HardRequirement`] and the ABI the
+/// kernel actually implements, so an unsupported right is an error instead of
+/// a silently weaker sandbox.
 pub(crate) fn apply(policy: &Policy) -> JailResult<()> {
     // Query the ABI the running kernel actually supports. Requesting rights
     // from a newer ABI under `BestEffort` makes Landlock silently drop them,
@@ -30,7 +40,10 @@ pub(crate) fn apply(policy: &Policy) -> JailResult<()> {
     let mut rules = Vec::with_capacity(policy.rules.len());
 
     for rule in &policy.rules {
-        let access = access_fs(rule.access, abi);
+        let is_dir = std::fs::metadata(&rule.path)
+            .map_err(|_| JailError::InvalidPath(rule.path.clone()))?
+            .is_dir();
+        let access = access_fs(rule.access, abi, is_dir);
         if access.is_empty() {
             continue;
         }
@@ -101,7 +114,7 @@ fn current_abi() -> JailResult<ABI> {
     }
 }
 
-fn access_fs(access: PolicyAccess, abi: ABI) -> BitFlags<AccessFs> {
+fn access_fs(access: PolicyAccess, abi: ABI, is_dir: bool) -> BitFlags<AccessFs> {
     let mut result = BitFlags::EMPTY;
 
     if access.read {
@@ -112,6 +125,15 @@ fn access_fs(access: PolicyAccess, abi: ABI) -> BitFlags<AccessFs> {
     }
     if access.write {
         result |= AccessFs::from_write(abi);
+    }
+
+    // `from_read` includes `ReadDir` and `from_write` includes directory-only
+    // rights such as `MakeDir`/`RemoveDir`. Landlock rejects those on a rule
+    // whose path is a regular file ("incompatible directory-only
+    // access-rights"), so intersect non-directory rules with the file subset.
+    // See <https://docs.kernel.org/userspace-api/landlock.html#access-rights>.
+    if !is_dir {
+        result &= AccessFs::from_file(abi);
     }
 
     result

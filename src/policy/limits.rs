@@ -69,7 +69,8 @@ pub(crate) fn apply(limits: &Limits) -> JailResult<()> {
 ///
 /// The targeted resource you want to set.
 ///
-/// See `https://www.unix.com/man_page/linux/2/setrlimit/` for the doc.
+/// See [`getrlimit(2)`](https://man7.org/linux/man-pages/man2/getrlimit.2.html)
+/// and [`setrlimit(2)`](https://man7.org/linux/man-pages/man2/setrlimit.2.html).
 ///
 /// #### `value`
 ///
@@ -77,7 +78,7 @@ pub(crate) fn apply(limits: &Limits) -> JailResult<()> {
 ///
 /// #### `name`
 ///
-/// The name of the limit you're trying to set (used when returning an error, if needed)
+/// The name of the limit you're trying to set (used when returning an error, if needed).
 fn set(resource: libc::c_int, value: u64, name: &str) -> JailResult<()> {
     let limit = libc::rlimit {
         rlim_cur: value as libc::rlim_t,

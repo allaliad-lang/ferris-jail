@@ -8,6 +8,12 @@
 //! `apply` returns `Ok(false)` when a user namespace cannot be created. At
 //! that point no irreversible change has happened, so the caller may fall back
 //! to Landlock. Once mount setup starts, every failure is fatal.
+//!
+//! References:
+//! - [`user_namespaces(7)`](https://man7.org/linux/man-pages/man7/user_namespaces.7.html)
+//! - [`mount_namespaces(7)`](https://man7.org/linux/man-pages/man7/mount_namespaces.7.html)
+//! - [`network_namespaces(7)`](https://man7.org/linux/man-pages/man7/network_namespaces.7.html)
+//! - [`unshare(2)`](https://man7.org/linux/man-pages/man2/unshare.2.html)
 
 use crate::{JailError, JailResult, Network, Policy};
 

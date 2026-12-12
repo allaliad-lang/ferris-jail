@@ -15,9 +15,9 @@ pub use self::{access::Access, backend::Backend, limits::Limits, network::Networ
 
 /// Full description of the sandbox and of the command to execute.
 ///
-/// This is serialized to a private temporary file and read by the helper
-/// process. Commands are executed by the helper *after* the policy is applied,
-/// so the parent process never runs untrusted code itself.
+/// The policy is serialized into an anonymous, and in memory file descriptor and
+/// read by the helper process. Commands are executed by the helper *after* the policy is applied, so the parent process never
+/// runs untrusted code itself.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Policy {
     /// The backend used by the `Jail`
