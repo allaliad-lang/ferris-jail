@@ -29,8 +29,15 @@ pub(crate) fn apply_and_exec(policy: &Policy) -> JailResult<()> {
 
         Backend::Namespace => {
             Capabilities::NAMESPACE.ensure_covers(policy, "the namespace backend")?;
-            namespace::apply(policy)
-                .map_err(|error| JailError::Setup(format!("namespace backend failed: {error}")))?;
+            if !namespace::apply(policy)
+                .map_err(|error| JailError::Setup(format!("namespace backend failed: {error}")))?
+            {
+                return Err(JailError::Unsupported(
+                    "the namespace backend is unavailable: unprivileged user namespaces are \
+                     disabled or their uid/gid maps cannot be written"
+                        .into(),
+                ));
+            }
         }
 
         Backend::Auto => {

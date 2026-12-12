@@ -1,3 +1,8 @@
+// `RLIMIT_*` constants are `u32` on glibc and `i32` on macOS. The `as i32`
+// casts below are required on Linux and redundant on macOS, where the lint
+// fires.
+#![allow(clippy::unnecessary_cast)]
+
 use crate::{JailError, JailResult};
 use serde::{Deserialize, Serialize};
 

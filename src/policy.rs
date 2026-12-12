@@ -176,13 +176,13 @@ impl Policy {
             }
         }
 
-        if let Some(cwd) = &self.cwd {
-            if !cwd.is_absolute() {
-                return Err(crate::JailError::Policy(format!(
-                    "cwd must be absolute: {}",
-                    cwd.display()
-                )));
-            }
+        if let Some(cwd) = &self.cwd
+            && !cwd.is_absolute()
+        {
+            return Err(crate::JailError::Policy(format!(
+                "cwd must be absolute: {}",
+                cwd.display()
+            )));
         }
 
         Ok(())

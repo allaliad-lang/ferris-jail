@@ -37,6 +37,7 @@ seccompiler = "0.3.0"
 libc = "0.2"
 
 [dev-dependencies]
+libc = "0.2"
 serde_json = "1"
 tempfile = "3.3.0"
 tokio = { version = "1", features = ["macros", "process", "rt-multi-thread"] }

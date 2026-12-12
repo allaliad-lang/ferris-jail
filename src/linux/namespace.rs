@@ -23,7 +23,9 @@ pub(crate) fn apply(policy: &Policy) -> JailResult<bool> {
     if unsafe { libc::unshare(libc::CLONE_NEWUSER) } != 0 {
         let error = std::io::Error::last_os_error();
         return match error.raw_os_error() {
-            Some(libc::EPERM) | Some(libc::ENOSYS) | Some(libc::EINVAL) => Ok(false),
+            Some(libc::EPERM) | Some(libc::EACCES) | Some(libc::ENOSYS) | Some(libc::EINVAL) => {
+                Ok(false)
+            }
             _ => Err(JailError::Setup(format!(
                 "cannot create user namespace: {error}"
             ))),

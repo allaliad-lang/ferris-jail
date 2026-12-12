@@ -77,7 +77,7 @@ pub(crate) fn apply(policy: &Policy) -> JailResult<()> {
 
     // An empty rule list means "match every invocation" in seccompiler.
     for syscall in DENIED_SYSCALLS {
-        rules.insert(*syscall as i64, Vec::new());
+        rules.insert(*syscall, Vec::new());
     }
 
     if policy.network == Network::Deny {
@@ -86,7 +86,7 @@ pub(crate) fn apply(policy: &Policy) -> JailResult<()> {
         // about (`AF_VSOCK`, `AF_SMC`, `AF_NETLINK`, ...), is denied, so the
         // policy cannot be silently weakened by a family we forgot to list.
         let rule = not_family_rule(libc::AF_UNIX)?;
-        rules.insert(libc::SYS_socket as i64, vec![rule]);
+        rules.insert(libc::SYS_socket, vec![rule]);
     }
 
     let filter = SeccompFilter::new(
