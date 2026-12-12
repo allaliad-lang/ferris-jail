@@ -20,8 +20,6 @@ pub(crate) fn apply_and_exec(policy: &Policy) -> JailResult<()> {
     harden_process()?;
 
     match policy.backend {
-        Backend::Trusted => {}
-
         Backend::Landlock => {
             Capabilities::LANDLOCK_FALLBACK.ensure_covers(policy, "the Landlock backend")?;
             landlock::apply(policy)?;
@@ -58,6 +56,8 @@ pub(crate) fn apply_and_exec(policy: &Policy) -> JailResult<()> {
                 "Seatbelt is only available on macOS".into(),
             ));
         }
+
+        _ => {}
     }
 
     // `chdir` happens after the filesystem backend so that the path is resolved
